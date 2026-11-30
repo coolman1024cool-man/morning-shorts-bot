@@ -1,0 +1,56 @@
+name: 每日早安財經天氣短影音推播
+
+on:
+  schedule:
+    # 台灣時間 (UTC+8) 每天早上 07:00 = UTC 23:00
+    - cron: "0 23 * * *"
+  workflow_dispatch: # 支援在 GitHub 網頁上手動一鍵測試執行
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-push-line:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: 簽出專案程式碼
+        uses: actions/checkout@v4
+
+      - name: 安裝 FFmpeg 與繁體中文字體 (Noto Sans CJK)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg fonts-noto-cjk
+
+      - name: 設定 Python 3.12 環境
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 安裝 Python 相依套件
+        run: |
+          pip install --no-cache-dir -r requirements.txt
+
+      - name: 產出今日早安短影音與封面縮圖
+        run: |
+          python main.py --cloud
+
+      - name: 上傳至 GitHub Release 取得公開 HTTPS 網址
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release delete daily-latest --yes || true
+          gh release create daily-latest \
+            output_work/morning.mp4 \
+            output_work/cover.jpg \
+            --title "每日早安短影音 (最新)" \
+            --notes "自動產出之每日早安財經天氣短影音"
+
+      - name: 推播早安影片至個人 LINE
+        env:
+          LINE_CHANNEL_ACCESS_TOKEN: ${{ secrets.LINE_CHANNEL_ACCESS_TOKEN }}
+          LINE_USER_ID: ${{ secrets.LINE_USER_ID }}
+          VIDEO_HTTPS_URL: https://github.com/${{ github.repository }}/releases/download/daily-latest/morning.mp4
+          PREVIEW_HTTPS_URL: https://github.com/${{ github.repository }}/releases/download/daily-latest/cover.jpg
+        run: |
+          python line_sender.py
