@@ -33,8 +33,8 @@ def get_audio_duration(audio_path: Path) -> float:
     return float(out)
 
 
-async def _synthesize_edge_tts(text: str, voice: str, out_mp3: Path, rate: str = "+6%") -> None:
-    """呼叫 edge-tts 合成語音，內建重試與備援聲線切換機制"""
+async def _synthesize_edge_tts(text: str, voice: str, out_mp3: Path, rate: str = "+6%") -> str:
+    """呼叫 edge-tts 合成語音，內建重試與備援聲線切換機制，回傳實際使用的聲線名稱"""
     fallback_voices = [voice]
     for candidate in ("zh-TW-HsiaoChenNeural", "zh-TW-HsiaoYuNeural", "zh-TW-YunJheNeural"):
         if candidate not in fallback_voices:
@@ -48,7 +48,7 @@ async def _synthesize_edge_tts(text: str, voice: str, out_mp3: Path, rate: str =
                 await communicate.save(str(out_mp3))
                 if idx > 0:
                     print(f"    [提醒] 原聲線 {voice} 暫時無法連線，已自動改用備援聲線 {active_voice}")
-                return
+                return active_voice
             except Exception as exc:
                 last_err = exc
                 if attempt < 3:
@@ -89,17 +89,28 @@ def generate_segments_audio_and_srt(
 ) -> tuple[list[dict], Path]:
     """
     為每個腳本段落產生獨立配音 MP3 與精準對齊的 SRT 字幕檔
+    全片鎖定同一聲線：若中途切換至備援聲線，會統一重配前面段落以確保聲音一致
     回傳：(更新後含 audio_path 與 duration 的 segments, srt_path)
     """
     work_dir.mkdir(parents=True, exist_ok=True)
+    locked_voice = voice
+    mp3_paths: list[Path] = [work_dir / f"seg_{i}_{seg['id']}.mp3" for i, seg in enumerate(segments)]
+
+    for i, seg in enumerate(segments):
+        used_voice = asyncio.run(_synthesize_edge_tts(seg["text"], locked_voice, mp3_paths[i]))
+        if used_voice != locked_voice:
+            locked_voice = used_voice
+            # 若前面段落曾使用不同聲線，統一以新鎖定的聲線重新合成，確保全片聲音一致
+            for prev_idx in range(i):
+                asyncio.run(_synthesize_edge_tts(segments[prev_idx]["text"], locked_voice, mp3_paths[prev_idx]))
+
     enriched_segments: list[dict] = []
     srt_entries: list[str] = []
     current_offset = 0.0
     srt_idx = 1
 
     for i, seg in enumerate(segments):
-        mp3_path = work_dir / f"seg_{i}_{seg['id']}.mp3"
-        asyncio.run(_synthesize_edge_tts(seg["text"], voice, mp3_path))
+        mp3_path = mp3_paths[i]
         dur = get_audio_duration(mp3_path)
 
         # 依字數比例分配該段內的字幕時間軸
