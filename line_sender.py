@@ -7,17 +7,13 @@
 
 from datetime import datetime, timedelta, timezone
 import os
-from urllib.parse import quote
 import requests
 
 from config import WORK_DIR
 
 
 def _build_flex_card(summary_text: str, page_url: str, preview_url: str, date_label: str) -> dict:
-    """建置支援免下載觀看與一鍵轉發的 LINE Flex Message 卡片"""
-    share_text = f"☀️ {summary_text}\n\n🎬 點我看今日早安影片（免下載）：\n{page_url}"
-    share_uri = f"https://line.me/R/share?text={quote(share_text)}"
-
+    """建置支援電腦版與手機版 LINE 免下載直接觀看的 Flex Message 卡片"""
     return {
         "type": "flex",
         "altText": f"☀️ 早安財經天氣日報（{date_label}）",
@@ -73,17 +69,6 @@ def _build_flex_card(summary_text: str, page_url: str, preview_url: str, date_la
                             "uri": page_url,
                         },
                     },
-                    {
-                        "type": "button",
-                        "style": "primary",
-                        "color": "#06C755",
-                        "height": "sm",
-                        "action": {
-                            "type": "uri",
-                            "label": "📤 一鍵轉發給好友",
-                            "uri": share_uri,
-                        },
-                    },
                 ],
             },
         },
@@ -117,6 +102,14 @@ def push_morning_video_to_line() -> None:
     )
 
     flex_msg = _build_flex_card(summary_text, versioned_page_url, versioned_preview_url, date_label)
+    shareable_text_msg = {
+        "type": "text",
+        "text": (
+            f"☀️ 早安財經天氣日報（{date_label}）\n"
+            f"{summary_text}\n\n"
+            f"🎬 點我看今日早安影片（免下載）：\n{versioned_page_url}"
+        ),
+    }
 
     headers = {
         "Content-Type": "application/json",
@@ -124,7 +117,7 @@ def push_morning_video_to_line() -> None:
     }
     payload = {
         "to": user_id,
-        "messages": [flex_msg],
+        "messages": [flex_msg, shareable_text_msg],
     }
 
     resp = requests.post(

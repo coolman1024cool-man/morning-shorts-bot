@@ -34,9 +34,15 @@ def get_audio_duration(audio_path: Path) -> float:
 
 
 async def _synthesize_edge_tts(text: str, voice: str, out_mp3: Path, rate: str = "+6%") -> str:
-    """呼叫 edge-tts 合成語音，內建重試與備援聲線切換機制，回傳實際使用的聲線名稱"""
+    """呼叫 edge-tts 合成語音，內建重試與同性別優先備援聲線切換機制，回傳實際使用的聲線名稱"""
+    male_voices = ("zh-TW-YunJheNeural", "zh-CN-YunjianNeural", "zh-CN-YunxiNeural")
+    female_voices = ("zh-TW-HsiaoChenNeural", "zh-TW-HsiaoYuNeural", "zh-CN-XiaoxiaoNeural")
+
+    is_male = voice in male_voices or "Yun" in voice
+    ordered_pool = (male_voices + female_voices) if is_male else (female_voices + male_voices)
+
     fallback_voices = [voice]
-    for candidate in ("zh-TW-HsiaoChenNeural", "zh-TW-HsiaoYuNeural", "zh-TW-YunJheNeural"):
+    for candidate in ordered_pool:
         if candidate not in fallback_voices:
             fallback_voices.append(candidate)
 
