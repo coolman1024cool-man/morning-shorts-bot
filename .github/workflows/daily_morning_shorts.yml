@@ -35,22 +35,28 @@ jobs:
         run: |
           python main.py --cloud
 
-      - name: 上傳至 GitHub Release 取得公開 HTTPS 網址
+      - name: 建置 GitHub Pages 免下載線上播放頁
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PAGE_HTTPS_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
         run: |
-          gh release delete daily-latest --yes || true
-          gh release create daily-latest \
-            output_work/morning.mp4 \
-            output_work/cover.jpg \
-            --title "每日早安短影音 (最新)" \
-            --notes "自動產出之每日早安財經天氣短影音"
+          python build_pages.py
 
-      - name: 推播早安影片至個人 LINE
+      - name: 部署播放頁至 GitHub Pages
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./pages_dist
+          force_orphan: true
+
+      - name: 等待 GitHub Pages 生效
+        run: |
+          sleep 15
+
+      - name: 推播早安影片卡片至個人 LINE
         env:
           LINE_CHANNEL_ACCESS_TOKEN: ${{ secrets.LINE_CHANNEL_ACCESS_TOKEN }}
           LINE_USER_ID: ${{ secrets.LINE_USER_ID }}
-          VIDEO_HTTPS_URL: https://github.com/${{ github.repository }}/releases/download/daily-latest/morning.mp4
-          PREVIEW_HTTPS_URL: https://github.com/${{ github.repository }}/releases/download/daily-latest/cover.jpg
+          PAGE_HTTPS_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
+          PREVIEW_HTTPS_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/cover.jpg
         run: |
           python line_sender.py
