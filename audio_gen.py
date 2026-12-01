@@ -34,8 +34,26 @@ def get_audio_duration(audio_path: Path) -> float:
 
 
 async def _synthesize_edge_tts(text: str, voice: str, out_mp3: Path, rate: str = "+6%") -> None:
-    communicate = edge_tts.Communicate(text=text, voice=voice, rate=rate)
-    await communicate.save(str(out_mp3))
+    """呼叫 edge-tts 合成語音，內建重試與備援聲線切換機制"""
+    fallback_voices = [voice]
+    for candidate in ("zh-TW-HsiaoChenNeural", "zh-TW-HsiaoYuNeural", "zh-TW-YunJheNeural"):
+        if candidate not in fallback_voices:
+            fallback_voices.append(candidate)
+
+    last_err: Exception | None = None
+    for idx, active_voice in enumerate(fallback_voices):
+        for attempt in range(1, 4):
+            try:
+                communicate = edge_tts.Communicate(text=text, voice=active_voice, rate=rate)
+                await communicate.save(str(out_mp3))
+                if idx > 0:
+                    print(f"    [提醒] 原聲線 {voice} 暫時無法連線，已自動改用備援聲線 {active_voice}")
+                return
+            except Exception as exc:
+                last_err = exc
+                if attempt < 3:
+                    await asyncio.sleep(1.5 * attempt)
+    raise RuntimeError(f"Edge TTS 所有台灣聲線皆合成失敗：{last_err}")
 
 
 def _split_caption_phrases(text: str, max_chars: int = 16) -> list[str]:

@@ -108,21 +108,27 @@ def _draw_umbrella(draw: ImageDraw.ImageDraw, cx: int, cy: int, scale: float = 1
     draw.arc([cx, cy + 52 * s, cx + 26 * s, cy + 78 * s], start=0, end=180, fill=(70, 85, 100, 235), width=max(3, int(5 * s)))
 
 
-def _draw_mini_weather_icon(draw: ImageDraw.ImageDraw, cx: int, cy: int, wtype: str) -> None:
+def _draw_mini_weather_icon(draw: ImageDraw.ImageDraw, cx: int, cy: int, wtype: str, scale: float = 1.35) -> None:
     """城市卡片內的小型天氣圖示"""
+    s = scale
     if wtype == "sunny":
-        draw.ellipse([cx - 20, cy - 20, cx + 20, cy + 20], fill=(248, 196, 70))
+        r = 20 * s
+        draw.ellipse([cx - r, cy - r, cx + r, cy + r], fill=(248, 196, 70))
         for deg in range(0, 360, 45):
             rad = math.radians(deg)
-            x1, y1 = cx + math.cos(rad) * 26, cy + math.sin(rad) * 26
-            x2, y2 = cx + math.cos(rad) * 34, cy + math.sin(rad) * 34
-            draw.line([(x1, y1), (x2, y2)], fill=(248, 196, 70), width=4)
+            x1, y1 = cx + math.cos(rad) * (26 * s), cy + math.sin(rad) * (26 * s)
+            x2, y2 = cx + math.cos(rad) * (34 * s), cy + math.sin(rad) * (34 * s)
+            draw.line([(x1, y1), (x2, y2)], fill=(248, 196, 70), width=max(4, int(4 * s)))
     elif wtype == "rainy":
-        _draw_cloud(draw, cx, cy - 8, 0.42, (150, 175, 198))
+        _draw_cloud(draw, cx, int(cy - 8 * s), 0.42 * s, (150, 175, 198))
         for dx in (-16, 0, 16):
-            draw.line([(cx + dx, cy + 16), (cx + dx - 5, cy + 30)], fill=(92, 148, 196), width=4)
+            draw.line(
+                [(cx + dx * s, cy + 16 * s), (cx + (dx - 5) * s, cy + 30 * s)],
+                fill=(92, 148, 196),
+                width=max(4, int(4 * s)),
+            )
     else:
-        _draw_cloud(draw, cx, cy, 0.48, (182, 196, 210))
+        _draw_cloud(draw, cx, cy, 0.48 * s, (182, 196, 210))
 
 
 def _draw_animated_weather_layer(
@@ -136,36 +142,36 @@ def _draw_animated_weather_layer(
 
     if weather_type == "sunny":
         # 柔和太陽在右上角緩慢呼吸發光與旋轉光芒
-        sx, sy = 870, 230
+        sx, sy = 875, 225
         pulse = 1.0 + 0.05 * math.sin(t_sec * 1.8)
         draw.ellipse(
-            [sx - 155 * pulse, sy - 155 * pulse, sx + 155 * pulse, sy + 155 * pulse],
+            [sx - 175 * pulse, sy - 175 * pulse, sx + 175 * pulse, sy + 175 * pulse],
             fill=(255, 224, 130, 85),
         )
-        draw.ellipse([sx - 92, sy - 92, sx + 92, sy + 92], fill=(252, 204, 88, 210))
+        draw.ellipse([sx - 105, sy - 105, sx + 105, sy + 105], fill=(252, 204, 88, 210))
         for i in range(12):
             ang = math.radians(i * 30 + t_sec * 10)
-            x1, y1 = sx + math.cos(ang) * 110, sy + math.sin(ang) * 110
-            x2, y2 = sx + math.cos(ang) * 138, sy + math.sin(ang) * 138
-            draw.line([(x1, y1), (x2, y2)], fill=(250, 196, 75, 170), width=6)
+            x1, y1 = sx + math.cos(ang) * 125, sy + math.sin(ang) * 125
+            x2, y2 = sx + math.cos(ang) * 158, sy + math.sin(ang) * 158
+            draw.line([(x1, y1), (x2, y2)], fill=(250, 196, 75, 170), width=7)
         # 緩慢飄動的小白雲
-        cx1 = int((180 + t_sec * 16) % (VIDEO_WIDTH + 240) - 120)
-        _draw_cloud(draw, cx1, 290, 1.15, (255, 255, 255, 190))
+        cx1 = int((180 + t_sec * 16) % (VIDEO_WIDTH + 260) - 130)
+        _draw_cloud(draw, cx1, 295, 1.35, (255, 255, 255, 190))
 
     elif weather_type == "cloudy":
         # 多層柔和白雲緩慢橫向飄動
-        c1 = int((200 + t_sec * 18) % (VIDEO_WIDTH + 300) - 150)
-        c2 = int((760 + t_sec * 12) % (VIDEO_WIDTH + 300) - 150)
-        c3 = int((450 - t_sec * 10) % (VIDEO_WIDTH + 300) - 150)
-        _draw_cloud(draw, c1, 220, 1.5, (255, 255, 255, 185))
-        _draw_cloud(draw, c2, 310, 1.25, (245, 249, 252, 165))
-        _draw_cloud(draw, c3, 1520, 1.7, (255, 255, 255, 130))
+        c1 = int((200 + t_sec * 18) % (VIDEO_WIDTH + 320) - 160)
+        c2 = int((760 + t_sec * 12) % (VIDEO_WIDTH + 320) - 160)
+        c3 = int((450 - t_sec * 10) % (VIDEO_WIDTH + 320) - 160)
+        _draw_cloud(draw, c1, 220, 1.7, (255, 255, 255, 185))
+        _draw_cloud(draw, c2, 310, 1.45, (245, 249, 252, 165))
+        _draw_cloud(draw, c3, 1540, 1.85, (255, 255, 255, 130))
 
     else:  # rainy
         # 上方柔和雨雲 + 右上角雨天打傘插畫 + 柔和細雨飄落
-        _draw_cloud(draw, 220, 210, 1.45, (255, 255, 255, 170))
-        _draw_cloud(draw, 840, 180, 1.35, (235, 242, 248, 170))
-        _draw_umbrella(draw, 860, 255, scale=1.05)
+        _draw_cloud(draw, 220, 210, 1.65, (255, 255, 255, 170))
+        _draw_cloud(draw, 840, 180, 1.55, (235, 242, 248, 170))
+        _draw_umbrella(draw, 860, 255, scale=1.25)
 
         # 溫柔斜向細雨（固定種子軌跡，隨時間平滑下落）
         for i in range(42):
@@ -187,20 +193,32 @@ def _build_header_overlay(dt: datetime, weather_type: str, voice_label: str) -> 
     weekdays = ["一", "二", "三", "四", "五", "六", "日"]
     date_str = f"民國 {roc_year} 年 {dt.month:02d} 月 {dt.day:02d} 日  星期{weekdays[dt.weekday()]}"
 
-    f_title = _get_font(62, bold=True)
-    f_date = _get_font(32, bold=False)
-    f_badge = _get_font(24, bold=False)
+    f_title = _get_font(72, bold=True)
+    f_date = _get_font(40, bold=True)
+    f_badge = _get_font(30, bold=False)
 
-    # 左上角簡約膠囊日期標籤
-    draw.rounded_rectangle([72, 130, 580, 192], radius=31, fill=(255, 255, 255, 200))
-    draw.text((100, 143), date_str, font=f_date, fill=COLOR_TEXT_DARK)
+    # 左上角簡約膠囊日期標籤（動態計算寬度確保文字完整包覆）
+    date_bbox = draw.textbbox((0, 0), date_str, font=f_date)
+    date_w = date_bbox[2] - date_bbox[0]
+    date_h = date_bbox[3] - date_bbox[1]
+    pill_x0, pill_y0 = 60, 108
+    pill_x1 = pill_x0 + date_w + 64
+    pill_y1 = pill_y0 + max(78, date_h + 30)
+    draw.rounded_rectangle(
+        [pill_x0, pill_y0, pill_x1, pill_y1],
+        radius=(pill_y1 - pill_y0) // 2,
+        fill=(255, 255, 255, 225),
+        outline=(255, 255, 255, 255),
+        width=2,
+    )
+    draw.text((pill_x0 + 32, pill_y0 + (pill_y1 - pill_y0 - date_h) // 2 - 4), date_str, font=f_date, fill=COLOR_TEXT_DARK)
 
     # 主標題
-    draw.text((74, 222), "早安・晨間快報", font=f_title, fill=COLOR_TEXT_DARK)
+    draw.text((64, 206), "早安・晨間快報", font=f_title, fill=COLOR_TEXT_DARK)
 
     # 副標提示今日天候與聲線
     w_label = {"sunny": "今日晴朗", "cloudy": "今日多雲", "rainy": "今日有雨・記得帶傘"}[weather_type]
-    draw.text((78, 304), f"{w_label}  |  {voice_label}", font=f_badge, fill=COLOR_TEXT_MUTED)
+    draw.text((68, 298), f"{w_label}  |  {voice_label}", font=f_badge, fill=COLOR_TEXT_MUTED)
 
     return layer
 
@@ -211,36 +229,36 @@ def _build_weather_card_overlay(weathers: list[CityWeather], dt: datetime, weath
     draw = ImageDraw.Draw(layer)
 
     # 主卡片容器
-    draw.rounded_rectangle([70, 385, 1010, 1280], radius=38, fill=COLOR_CARD_BG, outline=COLOR_CARD_BORDER, width=2)
+    draw.rounded_rectangle([56, 368, 1024, 1380], radius=38, fill=COLOR_CARD_BG, outline=COLOR_CARD_BORDER, width=2)
 
-    f_sec = _get_font(40, bold=True)
-    f_city = _get_font(42, bold=True)
-    f_temp = _get_font(46, bold=True)
-    f_desc = _get_font(28, bold=False)
+    f_sec = _get_font(48, bold=True)
+    f_city = _get_font(50, bold=True)
+    f_temp = _get_font(52, bold=True)
+    f_desc = _get_font(32, bold=False)
 
-    draw.text((115, 428), "台灣今日天氣預報", font=f_sec, fill=COLOR_TEXT_DARK)
-    draw.line([(115, 492), (965, 492)], fill=(230, 236, 242, 255), width=2)
+    draw.text((100, 405), "台灣今日天氣預報", font=f_sec, fill=COLOR_TEXT_DARK)
+    draw.line([(100, 476), (980, 476)], fill=(230, 236, 242, 255), width=2)
 
     # 4 個城市橫條卡片
-    y_start = 525
-    row_h = 168
+    y_start = 505
+    row_h = 192
     for idx, w in enumerate(weathers[:4]):
-        y0 = y_start + idx * (row_h + 14)
+        y0 = y_start + idx * (row_h + 16)
         y1 = y0 + row_h
-        draw.rounded_rectangle([110, y0, 970, y1], radius=24, fill=(247, 250, 253, 245))
+        draw.rounded_rectangle([96, y0, 984, y1], radius=26, fill=(247, 250, 253, 245))
 
-        # 迷你天氣圖示
-        _draw_mini_weather_icon(draw, 175, y0 + row_h // 2, w.condition_type)
+        # 放大版迷你天氣圖示
+        _draw_mini_weather_icon(draw, 175, y0 + row_h // 2, w.condition_type, scale=1.35)
 
         # 城市名稱與天候描述
-        draw.text((240, y0 + 34), w.name, font=f_city, fill=COLOR_TEXT_DARK)
-        draw.text((240, y0 + 96), f"{w.condition_text}・降雨機率 {w.rain_prob}%", font=f_desc, fill=COLOR_TEXT_MUTED)
+        draw.text((258, y0 + 34), w.name, font=f_city, fill=COLOR_TEXT_DARK)
+        draw.text((258, y0 + 112), f"{w.condition_text}・降雨機率 {w.rain_prob}%", font=f_desc, fill=COLOR_TEXT_MUTED)
 
         # 右側溫度區間
         temp_str = f"{w.temp_min}° - {w.temp_max}°C"
         bbox = draw.textbbox((0, 0), temp_str, font=f_temp)
         tw = bbox[2] - bbox[0]
-        draw.text((935 - tw, y0 + 54), temp_str, font=f_temp, fill=COLOR_ACCENT_BLUE)
+        draw.text((954 - tw, y0 + 62), temp_str, font=f_temp, fill=COLOR_ACCENT_BLUE)
 
     return layer
 
@@ -252,20 +270,22 @@ def _draw_stock_rows(
     row_h: int,
 ) -> None:
     """繪製股市數據列表（紅漲綠跌）"""
-    f_name = _get_font(40, bold=True)
-    f_price = _get_font(40, bold=True)
-    f_pct = _get_font(34, bold=True)
+    f_name = _get_font(48, bold=True)
+    f_price = _get_font(48, bold=True)
+    f_pct = _get_font(40, bold=True)
 
     for idx, q in enumerate(quotes):
         y0 = y_start + idx * (row_h + 18)
         y1 = y0 + row_h
-        draw.rounded_rectangle([110, y0, 970, y1], radius=24, fill=(247, 250, 253, 245))
+        draw.rounded_rectangle([96, y0, 984, y1], radius=26, fill=(247, 250, 253, 245))
 
-        draw.text((145, y0 + (row_h - 48) // 2), q.name, font=f_name, fill=COLOR_TEXT_DARK)
+        draw.text((136, y0 + (row_h - 56) // 2), q.name, font=f_name, fill=COLOR_TEXT_DARK)
 
         if not q.available:
             na_txt = "暫無報價"
-            draw.text((760, y0 + (row_h - 42) // 2), na_txt, font=f_pct, fill=COLOR_FLAT)
+            b_na = draw.textbbox((0, 0), na_txt, font=f_pct)
+            w_na = b_na[2] - b_na[0]
+            draw.text((954 - w_na, y0 + (row_h - 46) // 2), na_txt, font=f_pct, fill=COLOR_FLAT)
             continue
 
         if q.change_pct > 0.05:
@@ -283,11 +303,11 @@ def _draw_stock_rows(
 
         b_pct = draw.textbbox((0, 0), pct_str, font=f_pct)
         w_pct = b_pct[2] - b_pct[0]
-        draw.text((935 - w_pct, y0 + row_h // 2 + 6), pct_str, font=f_pct, fill=color)
+        draw.text((954 - w_pct, y0 + row_h // 2 + 8), pct_str, font=f_pct, fill=color)
 
         b_pr = draw.textbbox((0, 0), price_str, font=f_price)
         w_pr = b_pr[2] - b_pr[0]
-        draw.text((935 - w_pr, y0 + row_h // 2 - 46), price_str, font=f_price, fill=COLOR_TEXT_DARK)
+        draw.text((954 - w_pr, y0 + row_h // 2 - 54), price_str, font=f_price, fill=COLOR_TEXT_DARK)
 
 
 def _build_us_market_overlay(us_stocks: list[StockQuote], dt: datetime, weather_type: str, voice_label: str) -> Image.Image:
@@ -295,15 +315,17 @@ def _build_us_market_overlay(us_stocks: list[StockQuote], dt: datetime, weather_
     layer = _build_header_overlay(dt, weather_type, voice_label)
     draw = ImageDraw.Draw(layer)
 
-    draw.rounded_rectangle([70, 385, 1010, 1280], radius=38, fill=COLOR_CARD_BG, outline=COLOR_CARD_BORDER, width=2)
+    draw.rounded_rectangle([56, 368, 1024, 1380], radius=38, fill=COLOR_CARD_BG, outline=COLOR_CARD_BORDER, width=2)
 
-    f_sec = _get_font(40, bold=True)
-    f_sub = _get_font(26, bold=False)
-    draw.text((115, 428), "美國股市・最新收盤", font=f_sec, fill=COLOR_TEXT_DARK)
-    draw.text((735, 440), "紅漲 ‧ 綠跌", font=f_sub, fill=COLOR_TEXT_MUTED)
-    draw.line([(115, 492), (965, 492)], fill=(230, 236, 242, 255), width=2)
+    f_sec = _get_font(48, bold=True)
+    f_sub = _get_font(30, bold=False)
+    draw.text((100, 405), "美國股市・最新收盤", font=f_sec, fill=COLOR_TEXT_DARK)
+    sub_txt = "紅漲 ‧ 綠跌"
+    b_sub = draw.textbbox((0, 0), sub_txt, font=f_sub)
+    draw.text((980 - (b_sub[2] - b_sub[0]), 420), sub_txt, font=f_sub, fill=COLOR_TEXT_MUTED)
+    draw.line([(100, 476), (980, 476)], fill=(230, 236, 242, 255), width=2)
 
-    _draw_stock_rows(draw, us_stocks[:4], y_start=530, row_h=164)
+    _draw_stock_rows(draw, us_stocks[:4], y_start=505, row_h=190)
     return layer
 
 
@@ -312,26 +334,28 @@ def _build_tw_market_overlay(tw_stocks: list[StockQuote], dt: datetime, weather_
     layer = _build_header_overlay(dt, weather_type, voice_label)
     draw = ImageDraw.Draw(layer)
 
-    draw.rounded_rectangle([70, 385, 1010, 1280], radius=38, fill=COLOR_CARD_BG, outline=COLOR_CARD_BORDER, width=2)
+    draw.rounded_rectangle([56, 368, 1024, 1380], radius=38, fill=COLOR_CARD_BG, outline=COLOR_CARD_BORDER, width=2)
 
-    f_sec = _get_font(40, bold=True)
-    f_sub = _get_font(26, bold=False)
-    draw.text((115, 428), "台灣股市・盤前參考", font=f_sec, fill=COLOR_TEXT_DARK)
-    draw.text((735, 440), "前一交易日收盤", font=f_sub, fill=COLOR_TEXT_MUTED)
-    draw.line([(115, 492), (965, 492)], fill=(230, 236, 242, 255), width=2)
+    f_sec = _get_font(48, bold=True)
+    f_sub = _get_font(30, bold=False)
+    draw.text((100, 405), "台灣股市・盤前參考", font=f_sec, fill=COLOR_TEXT_DARK)
+    sub_txt = "前一交易日收盤"
+    b_sub = draw.textbbox((0, 0), sub_txt, font=f_sub)
+    draw.text((980 - (b_sub[2] - b_sub[0]), 420), sub_txt, font=f_sub, fill=COLOR_TEXT_MUTED)
+    draw.line([(100, 476), (980, 476)], fill=(230, 236, 242, 255), width=2)
 
-    _draw_stock_rows(draw, tw_stocks[:2], y_start=550, row_h=190)
+    _draw_stock_rows(draw, tw_stocks[:2], y_start=520, row_h=210)
 
     # 底部暖心早安小語卡片
-    draw.rounded_rectangle([110, 995, 970, 1210], radius=28, fill=(255, 248, 235, 245))
-    f_wish = _get_font(40, bold=True)
-    f_wish_sub = _get_font(28, bold=False)
+    draw.rounded_rectangle([96, 1010, 984, 1280], radius=28, fill=(255, 248, 235, 245))
+    f_wish = _get_font(48, bold=True)
+    f_wish_sub = _get_font(34, bold=False)
     wish1 = "新的一天，保持好心情"
     wish2 = "祝您今天工作與投資都順心愉快"
     b1 = draw.textbbox((0, 0), wish1, font=f_wish)
     b2 = draw.textbbox((0, 0), wish2, font=f_wish_sub)
-    draw.text(((VIDEO_WIDTH - (b1[2] - b1[0])) // 2, 1045), wish1, font=f_wish, fill=COLOR_TEXT_DARK)
-    draw.text(((VIDEO_WIDTH - (b2[2] - b2[0])) // 2, 1118), wish2, font=f_wish_sub, fill=COLOR_TEXT_MUTED)
+    draw.text(((VIDEO_WIDTH - (b1[2] - b1[0])) // 2, 1075), wish1, font=f_wish, fill=COLOR_TEXT_DARK)
+    draw.text(((VIDEO_WIDTH - (b2[2] - b2[0])) // 2, 1158), wish2, font=f_wish_sub, fill=COLOR_TEXT_MUTED)
 
     return layer
 
