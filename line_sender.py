@@ -29,6 +29,11 @@ def push_morning_video_to_line() -> None:
         else "早安！今日天氣與美台股市快報已送達。"
     )
 
+    text_message = (
+        f"☀️ {summary_text}\n\n"
+        f"🎬 今日早安影片線上看（可直接長按轉傳）：\n{video_url}"
+    )
+
     headers = {
         "Content-Type": "application/json",
         "Authorization": f"Bearer {token}",
@@ -38,7 +43,7 @@ def push_morning_video_to_line() -> None:
         "messages": [
             {
                 "type": "text",
-                "text": f"☀️ {summary_text}",
+                "text": text_message,
             },
             {
                 "type": "video",
