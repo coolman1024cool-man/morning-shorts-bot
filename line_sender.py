@@ -93,6 +93,8 @@ def push_morning_video_to_line() -> None:
     sep_prev = "&" if "?" in preview_url else "?"
     versioned_page_url = f"{page_url}{sep_page}v={cache_ver}"
     versioned_preview_url = f"{preview_url}{sep_prev}v={cache_ver}"
+    base_page_url = page_url if page_url.endswith("/") else f"{page_url}/"
+    versioned_video_url = f"{base_page_url}morning.mp4?v={cache_ver}"
 
     script_file = WORK_DIR / "morning_script.txt"
     summary_text = (
@@ -101,7 +103,11 @@ def push_morning_video_to_line() -> None:
         else "早安！今日天氣與美台股市快報已送達。"
     )
 
-    flex_msg = _build_flex_card(summary_text, versioned_page_url, versioned_preview_url, date_label)
+    video_msg = {
+        "type": "video",
+        "originalContentUrl": versioned_video_url,
+        "previewImageUrl": versioned_preview_url,
+    }
     shareable_text_msg = {
         "type": "text",
         "text": (
@@ -117,7 +123,7 @@ def push_morning_video_to_line() -> None:
     }
     payload = {
         "to": user_id,
-        "messages": [flex_msg, shareable_text_msg],
+        "messages": [video_msg, shareable_text_msg],
     }
 
     resp = requests.post(
