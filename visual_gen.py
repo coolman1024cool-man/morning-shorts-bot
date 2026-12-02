@@ -8,12 +8,16 @@
 4. 直接透過管線輸出 Raw Video 給 FFmpeg 編碼，零大量暫存圖片
 """
 
+import base64
 from datetime import datetime
+from io import BytesIO
 import math
+import os
 from pathlib import Path
 import random
 import subprocess
 from PIL import Image, ImageDraw, ImageFont
+import requests
 
 from config import (
     VIDEO_WIDTH,
@@ -479,44 +483,9 @@ def _build_lunar_quote_overlay(
     return layer
 
 
-def _load_ai_background(weather_type: str, style_key: str) -> Image.Image | None:
-    """
-    依天氣類型與藝術風格載入對應 AI 風景圖：
-    1. 優先尋找 assets/backgrounds/{weather_type}/{style_key}.{jpg|png|webp}
-    2. 其次尋找 assets/backgrounds/{weather_type}/ 內任一圖檔
-    3. 最後 fallback 至 assets/backgrounds/{weather_type}.{jpg|png|webp}
-    """
-    bg_root = ASSETS_DIR / "backgrounds"
-    if not bg_root.exists():
-        return None
-
-    chosen: Path | None = None
-    sub_dir = bg_root / weather_type
-    if sub_dir.is_dir():
-        for ext in (".jpg", ".jpeg", ".png", ".webp"):
-            p = sub_dir / f"{style_key}{ext}"
-            if p.exists():
-                chosen = p
-                break
-        if chosen is None:
-            candidates: list[Path] = []
-            for ext in ("*.jpg", "*.jpeg", "*.png", "*.webp"):
-                candidates.extend(sub_dir.glob(ext))
-            if candidates:
-                chosen = random.choice(candidates)
-
-    if chosen is None:
-        for ext in (".jpg", ".jpeg", ".png", ".webp"):
-            p = bg_root / f"{weather_type}{ext}"
-            if p.exists():
-                chosen = p
-                break
-
-    if chosen is None:
-        return None
-
-    img = Image.open(chosen).convert("RGB")
-    # 預先放大至 1.08 倍，供 Ken Burns 緩慢推鏡運鏡使用
+def _prepare_ken_burns_bg(img: Image.Image) -> Image.Image:
+    """將背景圖統一縮放裁切為 1.08 倍 9:16，供 Ken Burns 緩慢推鏡使用"""
+    img = img.convert("RGB")
     target_w = int(VIDEO_WIDTH * 1.08)
     target_h = int(VIDEO_HEIGHT * 1.08)
     img_ratio = img.width / img.height
@@ -531,6 +500,112 @@ def _load_ai_background(weather_type: str, style_key: str) -> Image.Image | None
     left = (new_w - target_w) // 2
     top = (new_h - target_h) // 2
     return resized.crop((left, top, left + target_w, top + target_h))
+
+
+def _generate_daily_ai_background(weather_type: str, style_key: str, dt: datetime) -> Image.Image | None:
+    """若設定了 GEMINI_API_KEY，依當日天氣、季節與藝術風格現場即時生成全新 9:16 晨景圖"""
+    api_key = os.environ.get("GEMINI_API_KEY", "").strip()
+    if not api_key:
+        return None
+
+    style_prompts = {
+        "ghibli": "Studio Ghibli anime hand-painted aesthetic, vibrant lush colors, warm healing atmosphere",
+        "realistic": "Photorealistic DSLR morning landscape photography, crisp natural lighting, serene depth",
+        "ink_wash": "Traditional East Asian ink wash and watercolor painting, soft misty gradients, poetic elegance",
+    }
+    weather_prompts = {
+        "sunny": "bright golden sunrise, clear blue sky with soft white clouds",
+        "cloudy": "gentle overcast morning sky, soft diffused dawn light and drifting clouds",
+        "rainy": "peaceful morning rain, misty atmosphere and glistening wet scenery",
+    }
+    taiwan_scenes = [
+        "Taiwanese mountain tea plantation and cozy village rooftops",
+        "tranquil Taiwanese eastern coastline and coastal hills",
+        "misty Taipei basin and distant green mountain ridges",
+        "quiet Taiwanese countryside valley with winding river and trees",
+        "scenic Taiwanese lakeside pavilion surrounded by morning trees",
+    ]
+    scene = random.choice(taiwan_scenes)
+    prompt = (
+        f"Vertical 9:16 portrait morning landscape illustration, NO text, NO letters, NO watermarks, "
+        f"clean soft upper sky area for UI overlay. Scene: {scene} in month {dt.month}. "
+        f"Weather: {weather_prompts.get(weather_type, weather_prompts['cloudy'])}. "
+        f"Art style: {style_prompts.get(style_key, style_prompts['ghibli'])}."
+    )
+
+    try:
+        resp = requests.post(
+            "https://generativelanguage.googleapis.com/v1beta/interactions",
+            headers={
+                "x-goog-api-key": api_key,
+                "Content-Type": "application/json",
+                "Api-Revision": "2026-05-20",
+            },
+            json={
+                "model": "gemini-nano-banana-2.1",
+                "input": prompt,
+                "response_format": [{"type": "image"}],
+            },
+            timeout=45,
+        )
+        resp.raise_for_status()
+        outputs = resp.json().get("outputs", [])
+        for out in outputs:
+            if out.get("type") == "image" and out.get("data"):
+                img_bytes = base64.b64decode(out["data"])
+                print("   → 已透過 Gemini API 即時生成今日專屬 AI 背景圖！")
+                return _prepare_ken_burns_bg(Image.open(BytesIO(img_bytes)))
+    except Exception as exc:
+        print(f"   → 即時 AI 生圖略過（將改用內建圖庫）：{exc}")
+    return None
+
+
+def _load_ai_background(weather_type: str, style_key: str, dt: datetime) -> Image.Image | None:
+    """
+    載入每日背景圖（支援每日即時 AI 生圖 -> 多圖庫隨機抽選 -> 單圖保底）：
+    1. 若設定 GEMINI_API_KEY，現場生成全新背景圖
+    2. 優先尋找 assets/backgrounds/{weather_type}/{style_key}/ 內多張隨機抽選
+    3. 其次尋找 assets/backgrounds/{weather_type}/{style_key}.{jpg|png|webp}
+    4. 最後 fallback 至 assets/backgrounds/{weather_type}/ 或 {weather_type}.jpg
+    """
+    live_bg = _generate_daily_ai_background(weather_type, style_key, dt)
+    if live_bg is not None:
+        return live_bg
+
+    bg_root = ASSETS_DIR / "backgrounds"
+    if not bg_root.exists():
+        return None
+
+    chosen: Path | None = None
+    sub_dir = bg_root / weather_type
+    if sub_dir.is_dir():
+        style_dir = sub_dir / style_key
+        if style_dir.is_dir():
+            pool = [p for ext in ("*.jpg", "*.jpeg", "*.png", "*.webp") for p in style_dir.glob(ext)]
+            if pool:
+                chosen = random.choice(pool)
+        if chosen is None:
+            for ext in (".jpg", ".jpeg", ".png", ".webp"):
+                p = sub_dir / f"{style_key}{ext}"
+                if p.exists():
+                    chosen = p
+                    break
+        if chosen is None:
+            candidates = [p for ext in ("*.jpg", "*.jpeg", "*.png", "*.webp") for p in sub_dir.glob(ext)]
+            if candidates:
+                chosen = random.choice(candidates)
+
+    if chosen is None:
+        for ext in (".jpg", ".jpeg", ".png", ".webp"):
+            p = bg_root / f"{weather_type}{ext}"
+            if p.exists():
+                chosen = p
+                break
+
+    if chosen is None:
+        return None
+
+    return _prepare_ken_burns_bg(Image.open(chosen))
 
 
 def _crop_ken_burns_frame(oversized_bg: Image.Image, progress: float) -> Image.Image:
@@ -570,7 +645,7 @@ def render_animated_video_stream(
     style_key, theme = select_panel_style(dominant_weather, now, style_override)
     print(f"   → 本次面板藝術風格：{theme['label']} ({style_key})")
 
-    ai_bg = _load_ai_background(dominant_weather, style_key)
+    ai_bg = _load_ai_background(dominant_weather, style_key, now)
     sky_base = None
     if ai_bg is None:
         top_rgb, bottom_rgb = _get_sky_palette(dominant_weather)

@@ -32,6 +32,8 @@ jobs:
           pip install --no-cache-dir -r requirements.txt
 
       - name: 產出今日早安短影音與封面縮圖
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: |
           python main.py --cloud
 

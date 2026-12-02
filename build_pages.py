@@ -161,7 +161,6 @@ def build_github_pages_bundle(output_dir: Path | None = None) -> Path:
         您的瀏覽器不支援影片播放。
       </video>
     </div>
-    <p class="summary">{escaped_summary}</p>
     <a class="share-btn" id="lineShareBtn" href="#">📤 轉發給 LINE 好友</a>
   </main>
   <script>
