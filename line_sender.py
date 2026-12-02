@@ -70,14 +70,15 @@ def _build_flex_card(page_url: str, preview_url: str, date_label: str) -> dict:
     }
 
 
-def push_morning_video_to_line() -> None:
-    token = os.environ.get("LINE_CHANNEL_ACCESS_TOKEN", "").strip()
-    user_id = os.environ.get("LINE_USER_ID", "").strip()
-    page_url = os.environ.get("PAGE_HTTPS_URL", "").strip()
-    preview_url = os.environ.get("PREVIEW_HTTPS_URL", "").strip()
-
-    if not token or not user_id:
-        raise RuntimeError("缺少環境變數 LINE_CHANNEL_ACCESS_TOKEN 或 LINE_USER_ID")
+def push_flex_to_users(
+    token: str,
+    user_ids: list[str],
+    page_url: str,
+    preview_url: str,
+) -> None:
+    """將 Flex 卡片推播給單一或多位 LINE 使用者（多人時自動使用 multicast）"""
+    if not token or not user_ids:
+        raise RuntimeError("缺少 LINE token 或推播對象清單")
     if not page_url.startswith("https://") or not preview_url.startswith("https://"):
         raise RuntimeError("PAGE_HTTPS_URL 與 PREVIEW_HTTPS_URL 必須為公開的 https:// 網址")
 
@@ -94,26 +95,46 @@ def push_morning_video_to_line() -> None:
         preview_url=versioned_preview_url,
         date_label=date_label,
     )
-
     headers = {
         "Content-Type": "application/json",
         "Authorization": f"Bearer {token}",
     }
-    payload = {
-        "to": user_id,
-        "messages": [flex_card],
-    }
 
-    resp = requests.post(
-        "https://api.line.me/v2/bot/message/push",
-        headers=headers,
-        json=payload,
-        timeout=20,
-    )
-    if resp.status_code != 200:
-        raise RuntimeError(f"LINE 推播失敗 ({resp.status_code})：{resp.text}")
+    if len(user_ids) == 1:
+        resp = requests.post(
+            "https://api.line.me/v2/bot/message/push",
+            headers=headers,
+            json={"to": user_ids[0], "messages": [flex_card]},
+            timeout=20,
+        )
+        if resp.status_code != 200:
+            raise RuntimeError(f"LINE 推播失敗 ({resp.status_code})：{resp.text}")
+        print(f"LINE 早安影片 Flex 卡片推播成功（對象：{user_ids[0][:6]}...）！")
+        return
 
-    print("LINE 早安影片 Flex 卡片推播成功！")
+    # LINE multicast 單次上限 500 人
+    for idx in range(0, len(user_ids), 500):
+        batch = user_ids[idx : idx + 500]
+        resp = requests.post(
+            "https://api.line.me/v2/bot/message/multicast",
+            headers=headers,
+            json={"to": batch, "messages": [flex_card]},
+            timeout=20,
+        )
+        if resp.status_code != 200:
+            raise RuntimeError(f"LINE 群發失敗 ({resp.status_code})：{resp.text}")
+    print(f"LINE 早安影片 Flex 卡片群發成功（共 {len(user_ids)} 位訂閱者）！")
+
+
+def push_morning_video_to_line() -> None:
+    token = os.environ.get("LINE_CHANNEL_ACCESS_TOKEN", "").strip()
+    user_id = os.environ.get("LINE_USER_ID", "").strip()
+    page_url = os.environ.get("PAGE_HTTPS_URL", "").strip()
+    preview_url = os.environ.get("PREVIEW_HTTPS_URL", "").strip()
+
+    if not token or not user_id:
+        raise RuntimeError("缺少環境變數 LINE_CHANNEL_ACCESS_TOKEN 或 LINE_USER_ID")
+    push_flex_to_users(token, [user_id], page_url, preview_url)
 
 
 if __name__ == "__main__":

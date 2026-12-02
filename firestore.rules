@@ -1,0 +1,136 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model (假設資料模型)
+// ===============================================================
+//
+// 本安全規則檔案適用於 morning-shorts-bot 專案的 Cloud Firestore：
+//
+// Collection: morning_subscriptions
+// Document ID: LINE User ID，必須符合正規表達式 ^U[0-9a-fA-F]{32}$
+// 注意：LINE LIFF 前端頁面未登入 Firebase Auth，因此透過嚴格的 Document ID 格式、
+//       禁止 list 查詢（防止列舉所有訂閱者）以及嚴格的欄位型別驗證來保護資料安全。
+//       後端 Python 服務使用 Firebase Admin SDK 存取，會安全地繞過此前端安全規則。
+//
+// Fields (僅允許以下 7 個欄位，且皆為必填):
+//   - user_id: string (必須等於文件 ID userId)
+//   - display_name: string (長度 1..80 字元)
+//   - modules: map (僅允許且必須包含 6 個布林值鍵：weather, aqi, us_market, tw_market, fx, lunar_quote)
+//   - style: string (僅允許 'auto', 'ghibli', 'realistic', 'ink_wash')
+//   - voice: string (僅允許 'auto', 'male', 'female')
+//   - active: bool (訂閱啟用狀態)
+//   - updated_at: string (ISO 8601 時間戳記字串，長度 <= 40 字元)
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions (共用輔助函式)
+    // ===============================================================
+
+    // 驗證 LINE User ID 格式：必須以大寫 U 開頭，後接 32 位十六進位字元
+    function isValidLineUserId(userId) {
+      return userId is string && userId.matches('^U[0-9a-fA-F]{32}$');
+    }
+
+    // 驗證文件僅包含允許的欄位（防止寫入多餘或惡意欄位）
+    function hasOnlyAllowedFields(data, fields) {
+      return data.keys().hasOnly(fields);
+    }
+
+    // 驗證文件包含所有必填欄位
+    function hasRequiredFields(data, fields) {
+      return data.keys().hasAll(fields);
+    }
+
+    // 驗證字串型別與長度範圍
+    function isValidStringLength(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    // 驗證 ISO 8601 時間戳記字串格式（例如：2026-12-02T05:02:59.123Z）與長度上限
+    function isValidIsoTimestamp(dateStr) {
+      return dateStr is string &&
+        dateStr.size() >= 1 &&
+        dateStr.size() <= 40 &&
+        dateStr.matches("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}.*Z?$");
+    }
+
+    // 驗證 modules 地圖物件：僅允許指定的 6 個鍵，且每個鍵的值皆須為布林值
+    function isValidModulesMap(modules) {
+      let allowedModuleKeys = ['weather', 'aqi', 'us_market', 'tw_market', 'fx', 'lunar_quote'];
+      return modules is map &&
+        modules.keys().hasOnly(allowedModuleKeys) &&
+        modules.keys().hasAll(allowedModuleKeys) &&
+        modules.weather is bool &&
+        modules.aqi is bool &&
+        modules.us_market is bool &&
+        modules.tw_market is bool &&
+        modules.fx is bool &&
+        modules.lunar_quote is bool;
+    }
+
+    // ===============================================================
+    // Domain Validators (領域模型驗證函式：create 與 update 皆須呼叫)
+    // ===============================================================
+
+    // 驗證早安訂閱文件的完整結構、型別、列舉值與長度限制
+    function isValidSubscription(data, userId) {
+      let allowedFields = [
+        'user_id',
+        'display_name',
+        'modules',
+        'style',
+        'voice',
+        'active',
+        'updated_at'
+      ];
+      let validStyles = ['auto', 'ghibli', 'realistic', 'ink_wash'];
+      let validVoices = ['auto', 'male', 'female'];
+
+      return hasOnlyAllowedFields(data, allowedFields) &&
+        hasRequiredFields(data, allowedFields) &&
+        data.user_id is string &&
+        data.user_id == userId &&
+        isValidStringLength(data.display_name, 1, 80) &&
+        isValidModulesMap(data.modules) &&
+        data.style is string &&
+        data.style in validStyles &&
+        data.voice is string &&
+        data.voice in validVoices &&
+        data.active is bool &&
+        isValidIsoTimestamp(data.updated_at);
+    }
+
+    // ===============================================================
+    // Collection Rules (集合安全規則)
+    // ===============================================================
+
+    match /morning_subscriptions/{userId} {
+      // 僅允許透過精確的 LINE User ID 讀取單筆文件
+      allow get: if isValidLineUserId(userId);
+
+      // 明確禁止 list 查詢，防止任何人列舉或掃描所有訂閱者資料
+      allow list: if false;
+
+      // 允許建立與更新訂閱設定，但必須通過嚴格的 LINE User ID 與資料結構驗證
+      allow create: if isValidLineUserId(userId) &&
+        isValidSubscription(request.resource.data, userId);
+
+      allow update: if isValidLineUserId(userId) &&
+        isValidSubscription(request.resource.data, userId);
+
+      // 禁止前端刪除文件（僅後端 Admin SDK 可管理刪除）
+      allow delete: if false;
+    }
+
+    // ===============================================================
+    // Default Deny (預設全面拒絕所有其他集合與路徑)
+    // ===============================================================
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

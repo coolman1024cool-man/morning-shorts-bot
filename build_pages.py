@@ -14,10 +14,14 @@ import shutil
 from config import BASE_DIR, WORK_DIR
 
 
-def build_github_pages_bundle(output_dir: Path | None = None) -> Path:
+def build_github_pages_bundle(
+    output_dir: Path | None = None,
+    include_liff: bool = True,
+    clean: bool = True,
+) -> Path:
     """建立 GitHub Pages 靜態播放頁檔案組合，回傳輸出目錄路徑"""
     dist_dir = output_dir or (BASE_DIR / "pages_dist")
-    if dist_dir.exists():
+    if clean and dist_dir.exists():
         shutil.rmtree(dist_dir)
     dist_dir.mkdir(parents=True, exist_ok=True)
 
@@ -176,9 +180,10 @@ def build_github_pages_bundle(output_dir: Path | None = None) -> Path:
 """
     (dist_dir / "index.html").write_text(html_content, encoding="utf-8")
     # 一併打包手機版 LINE LIFF 訂閱設定頁
-    liff_src = BASE_DIR / "liff"
-    if liff_src.exists():
-        shutil.copytree(liff_src, dist_dir / "liff", dirs_exist_ok=True)
+    if include_liff:
+        liff_src = BASE_DIR / "liff"
+        if liff_src.exists():
+            shutil.copytree(liff_src, dist_dir / "liff", dirs_exist_ok=True)
     # 停用 Jekyll 以確保靜態檔案直接提供服務
     (dist_dir / ".nojekyll").write_text("", encoding="utf-8")
     print(f"GitHub Pages 播放頁建置完成：{dist_dir}")
