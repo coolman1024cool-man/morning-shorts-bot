@@ -7,66 +7,61 @@
 
 from datetime import datetime, timedelta, timezone
 import os
+from urllib.parse import quote
 import requests
 
-from config import WORK_DIR
 
+def _build_flex_card(page_url: str, preview_url: str, date_label: str) -> dict:
+    """建置極簡純視覺 Flex Message 卡片（無長文字，點擊圖片播影片，底部提供一鍵轉發）"""
+    share_text = f"☀️ 早安財經天氣日報（{date_label}）\n{page_url}"
+    share_url = f"https://line.me/R/share?text={quote(share_text, safe='')}"
 
-def _build_flex_card(summary_text: str, page_url: str, preview_url: str, date_label: str) -> dict:
-    """建置支援電腦版與手機版 LINE 免下載直接觀看的 Flex Message 卡片"""
     return {
         "type": "flex",
         "altText": f"☀️ 早安財經天氣日報（{date_label}）",
         "contents": {
             "type": "bubble",
+            "size": "mega",
             "hero": {
                 "type": "image",
                 "url": preview_url,
                 "size": "full",
-                "aspectRatio": "3:4",
+                "aspectRatio": "9:16",
                 "aspectMode": "cover",
                 "action": {
                     "type": "uri",
+                    "label": "播放早安影片",
                     "uri": page_url,
                 },
             },
-            "body": {
-                "type": "box",
-                "layout": "vertical",
-                "spacing": "sm",
-                "contents": [
-                    {
-                        "type": "text",
-                        "text": f"☀️ 早安財經天氣日報・{date_label}",
-                        "weight": "bold",
-                        "size": "md",
-                        "color": "#0F172A",
-                        "wrap": True,
-                    },
-                    {
-                        "type": "text",
-                        "text": summary_text,
-                        "size": "sm",
-                        "color": "#475569",
-                        "wrap": True,
-                        "lineSpacing": "4px",
-                    },
-                ],
-            },
             "footer": {
                 "type": "box",
-                "layout": "vertical",
+                "layout": "horizontal",
                 "spacing": "sm",
+                "paddingAll": "10px",
                 "contents": [
                     {
                         "type": "button",
                         "style": "primary",
                         "color": "#0284C7",
                         "height": "sm",
+                        "flex": 1,
                         "action": {
                             "type": "uri",
-                            "label": "▶ 立即觀看早安影片",
+                            "label": "▶ 播放影片",
                             "uri": page_url,
+                        },
+                    },
+                    {
+                        "type": "button",
+                        "style": "primary",
+                        "color": "#06C755",
+                        "height": "sm",
+                        "flex": 1,
+                        "action": {
+                            "type": "uri",
+                            "label": "📤 轉發親友",
+                            "uri": share_url,
                         },
                     },
                 ],
@@ -93,29 +88,12 @@ def push_morning_video_to_line() -> None:
     sep_prev = "&" if "?" in preview_url else "?"
     versioned_page_url = f"{page_url}{sep_page}v={cache_ver}"
     versioned_preview_url = f"{preview_url}{sep_prev}v={cache_ver}"
-    base_page_url = page_url if page_url.endswith("/") else f"{page_url}/"
-    versioned_video_url = f"{base_page_url}morning.mp4?v={cache_ver}"
 
-    script_file = WORK_DIR / "morning_script.txt"
-    summary_text = (
-        script_file.read_text(encoding="utf-8").strip()
-        if script_file.exists()
-        else "早安！今日天氣與美台股市快報已送達。"
+    flex_card = _build_flex_card(
+        page_url=versioned_page_url,
+        preview_url=versioned_preview_url,
+        date_label=date_label,
     )
-
-    video_msg = {
-        "type": "video",
-        "originalContentUrl": versioned_video_url,
-        "previewImageUrl": versioned_preview_url,
-    }
-    shareable_text_msg = {
-        "type": "text",
-        "text": (
-            f"☀️ 早安財經天氣日報（{date_label}）\n"
-            f"{summary_text}\n\n"
-            f"🎬 點我看今日早安影片（免下載）：\n{versioned_page_url}"
-        ),
-    }
 
     headers = {
         "Content-Type": "application/json",
@@ -123,7 +101,7 @@ def push_morning_video_to_line() -> None:
     }
     payload = {
         "to": user_id,
-        "messages": [video_msg, shareable_text_msg],
+        "messages": [flex_card],
     }
 
     resp = requests.post(
