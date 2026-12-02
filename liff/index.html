@@ -571,16 +571,20 @@
       }
     }
 
+    const DEFAULT_LIFF_ID = "2012919841-pJ950j6d";
+
     async function initLiffIfAvailable() {
       const params = new URLSearchParams(window.location.search);
-      const liffId = params.get("liffId") || "";
+      const liffId = params.get("liffId") || DEFAULT_LIFF_ID;
       if (!liffId || typeof liff === "undefined") {
         return;
       }
       try {
         await liff.init({ liffId });
         if (!liff.isLoggedIn()) {
-          liff.login();
+          if (liff.isInClient() || params.has("liffId")) {
+            liff.login();
+          }
           return;
         }
         const profile = await liff.getProfile();
