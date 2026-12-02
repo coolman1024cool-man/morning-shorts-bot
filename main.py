@@ -22,10 +22,13 @@ from config import (
     FINAL_OUTPUT_DIR,
     get_voice_by_date,
     build_final_filename,
+    load_module_config,
 )
 from data_fetcher import (
     fetch_weather,
     fetch_markets,
+    fetch_fx,
+    get_lunar_info,
     determine_dominant_weather,
     build_morning_script,
 )
@@ -136,12 +139,12 @@ def _compose_final_video(
 
 
 def _extract_cover_image(video_path: Path, cover_path: Path) -> Path:
-    """擷取第 1.5 秒畫面作為 LINE 影片推播預覽縮圖"""
+    """擷取第 0.2 秒純淨畫面作為 LINE 卡片封面預覽圖（無字幕遮擋）"""
     cmd = [
         "ffmpeg",
         "-y",
         "-ss",
-        "1.5",
+        "0.2",
         "-i",
         str(video_path),
         "-frames:v",
@@ -154,26 +157,41 @@ def _extract_cover_image(video_path: Path, cover_path: Path) -> Path:
     return cover_path
 
 
-def run_pipeline(dt: datetime | None = None, cloud_mode: bool = False) -> Path:
+def run_pipeline(
+    dt: datetime | None = None,
+    cloud_mode: bool = False,
+    style_override: str | None = None,
+) -> Path:
     tz_tw = timezone(timedelta(hours=8))
     now = dt or datetime.now(tz_tw)
+    modules = load_module_config()
     WORK_DIR.mkdir(parents=True, exist_ok=True)
     if not cloud_mode:
         FINAL_OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
-    print("1/5 抓取台灣北中南與新竹天氣預報...")
+    print("1/5 抓取台灣北中南與新竹天氣預報及 AQI...")
     weathers = fetch_weather()
     dominant_weather = determine_dominant_weather(weathers)
 
-    print("2/5 抓取美國與台灣股市數據...")
+    print("2/5 抓取美台股市、熱門匯率與農曆節氣...")
     us_stocks, tw_stocks = fetch_markets()
+    fx_quotes = fetch_fx() if modules.get("fx", True) else []
+    lunar_info = get_lunar_info(now)
 
     voice_id, voice_label = get_voice_by_date(now)
-    script = build_morning_script(weathers, us_stocks, tw_stocks, dt=now)
+    script = build_morning_script(
+        weathers=weathers,
+        us_stocks=us_stocks,
+        tw_stocks=tw_stocks,
+        fx_quotes=fx_quotes,
+        lunar_info=lunar_info,
+        modules=modules,
+        dt=now,
+    )
+    print(f"    啟用模組：{[k for k, v in modules.items() if v]}")
     print(f"    今日聲線：{voice_label} ({voice_id})")
     print(f"    播報文稿：{script['full_text']}")
 
-    # 將今日文稿存檔，供 LINE 文字訊息附帶顯示
     (WORK_DIR / "morning_script.txt").write_text(script["full_text"], encoding="utf-8")
 
     print("3/5 生成 AI 配音、時間軸字幕與清新晨間音樂...")
@@ -182,7 +200,7 @@ def run_pipeline(dt: datetime | None = None, cloud_mode: bool = False) -> Path:
     voice_wav = _concat_voiceovers(enriched_segments, WORK_DIR / "voiceover_full.wav")
     bgm_path = get_or_create_morning_bgm(WORK_DIR, duration_sec=max(32.0, total_dur + 4.0))
 
-    print(f"4/5 渲染 9:16 動態背景與看板（預計片長 {total_dur:.1f} 秒）...")
+    print(f"4/5 渲染 9:16 動態背景與多風格看板（預計片長 {total_dur:.1f} 秒）...")
     raw_video = render_animated_video_stream(
         segments=enriched_segments,
         weathers=weathers,
@@ -192,6 +210,10 @@ def run_pipeline(dt: datetime | None = None, cloud_mode: bool = False) -> Path:
         voice_label=voice_label,
         out_video_path=WORK_DIR / "raw_visual.mp4",
         dt=now,
+        fx_quotes=fx_quotes,
+        lunar_info=lunar_info,
+        modules=modules,
+        style_override=style_override,
     )
 
     print("5/5 混音、燒錄字幕並輸出正式檔案...")
@@ -222,5 +244,6 @@ def run_pipeline(dt: datetime | None = None, cloud_mode: bool = False) -> Path:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="早安財經天氣短影音自動化產線")
     parser.add_argument("--cloud", action="store_true", help="雲端執行模式（輸出 morning.mp4 與 cover.jpg）")
+    parser.add_argument("--style", type=str, default=None, help="指定面板藝術風格 (ghibli / realistic / ink_wash)")
     args = parser.parse_args()
-    run_pipeline(cloud_mode=args.cloud)
+    run_pipeline(cloud_mode=args.cloud, style_override=args.style)
