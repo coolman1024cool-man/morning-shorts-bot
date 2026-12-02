@@ -1,0 +1,26 @@
+name: 更新 LINE 官方帳號圖文選單
+
+on:
+  workflow_dispatch:
+
+jobs:
+  deploy-rich-menu:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 簽出專案程式碼
+        uses: actions/checkout@v4
+
+      - name: 設定 Python 3.12 環境
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 安裝相依套件
+        run: |
+          pip install --no-cache-dir pillow requests
+
+      - name: 上傳並套用精巧半高圖文選單
+        env:
+          LINE_CHANNEL_ACCESS_TOKEN: ${{ secrets.LINE_CHANNEL_ACCESS_TOKEN }}
+        run: |
+          python setup_rich_menu.py --deploy
