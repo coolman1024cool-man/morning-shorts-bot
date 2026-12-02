@@ -175,6 +175,10 @@ def build_github_pages_bundle(output_dir: Path | None = None) -> Path:
 </html>
 """
     (dist_dir / "index.html").write_text(html_content, encoding="utf-8")
+    # 一併打包手機版 LINE LIFF 訂閱設定頁
+    liff_src = BASE_DIR / "liff"
+    if liff_src.exists():
+        shutil.copytree(liff_src, dist_dir / "liff", dirs_exist_ok=True)
     # 停用 Jekyll 以確保靜態檔案直接提供服務
     (dist_dir / ".nojekyll").write_text("", encoding="utf-8")
     print(f"GitHub Pages 播放頁建置完成：{dist_dir}")

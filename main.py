@@ -161,6 +161,7 @@ def run_pipeline(
     dt: datetime | None = None,
     cloud_mode: bool = False,
     style_override: str | None = None,
+    voice_override: str | None = None,
 ) -> Path:
     tz_tw = timezone(timedelta(hours=8))
     now = dt or datetime.now(tz_tw)
@@ -178,7 +179,7 @@ def run_pipeline(
     fx_quotes = fetch_fx() if modules.get("fx", True) else []
     lunar_info = get_lunar_info(now)
 
-    voice_id, voice_label = get_voice_by_date(now)
+    voice_id, voice_label = get_voice_by_date(now, voice_override=voice_override)
     script = build_morning_script(
         weathers=weathers,
         us_stocks=us_stocks,
@@ -245,5 +246,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="早安財經天氣短影音自動化產線")
     parser.add_argument("--cloud", action="store_true", help="雲端執行模式（輸出 morning.mp4 與 cover.jpg）")
     parser.add_argument("--style", type=str, default=None, help="指定面板藝術風格 (ghibli / realistic / ink_wash)")
+    parser.add_argument("--voice", type=str, default=None, help="指定語音聲線 (auto / male / female)")
     args = parser.parse_args()
-    run_pipeline(cloud_mode=args.cloud, style_override=args.style)
+    run_pipeline(cloud_mode=args.cloud, style_override=args.style, voice_override=args.voice)

@@ -179,8 +179,24 @@ def get_morning_quote(dt: datetime | None = None) -> tuple[str, str]:
     return MORNING_QUOTES[idx]
 
 
-def get_voice_by_date(dt: datetime | None = None) -> tuple[str, str]:
-    """依日期單雙數決定語音模型，回傳 (voice_id, 性別標籤)"""
+def get_voice_by_date(
+    dt: datetime | None = None,
+    voice_override: str | None = None,
+) -> tuple[str, str]:
+    """依語音偏好或日期單雙數決定語音模型，回傳 (voice_id, 性別標籤)"""
+    pref = (voice_override or os.environ.get("MORNING_VOICE", "")).strip().lower()
+    if not pref and DEFAULT_PROFILE_PATH.exists():
+        try:
+            data = json.loads(DEFAULT_PROFILE_PATH.read_text(encoding="utf-8"))
+            pref = str(data.get("voice", "")).strip().lower()
+        except Exception:
+            pref = ""
+
+    if pref == "male":
+        return VOICE_MALE, "自選・男聲"
+    if pref == "female":
+        return VOICE_FEMALE, "自選・女聲"
+
     now = dt or datetime.now()
     if now.day % 2 == 1:
         return VOICE_MALE, "單數日・男聲"
