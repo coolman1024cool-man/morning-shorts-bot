@@ -1,0 +1,657 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>☀️ 客製我的早安快報 — 訂閱設定</title>
+  <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+  <style>
+    :root {
+      --bg-top: #f0f9ff;
+      --bg-bottom: #f8fafc;
+      --card-bg: #ffffff;
+      --text-main: #0f172a;
+      --text-muted: #64748b;
+      --border: #e2e8f0;
+      --line-green: #06c755;
+      --line-green-dark: #05b34c;
+      --sky-blue: #0284c7;
+      --sky-soft: #e0f2fe;
+      --amber-soft: #fef3c7;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+      background: linear-gradient(180deg, var(--bg-top) 0%, var(--bg-bottom) 35%, #f1f5f9 100%);
+      color: var(--text-main);
+      padding-bottom: 96px;
+    }
+
+    .container {
+      max-width: 480px;
+      margin: 0 auto;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .hero-header {
+      background: linear-gradient(135deg, #0284c7 0%, #0ea5e9 65%, #38bdf8 100%);
+      color: #ffffff;
+      border-radius: 20px;
+      padding: 18px 18px 16px;
+      box-shadow: 0 10px 25px rgba(2, 132, 199, 0.22);
+    }
+
+    .hero-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .hero-title {
+      margin: 0;
+      font-size: 1.2rem;
+      font-weight: 800;
+      letter-spacing: 0.3px;
+    }
+
+    .hero-sub {
+      margin: 6px 0 0;
+      font-size: 0.86rem;
+      opacity: 0.92;
+      line-height: 1.45;
+    }
+
+    .user-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(255, 255, 255, 0.2);
+      backdrop-filter: blur(6px);
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .user-avatar {
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      object-fit: cover;
+      display: none;
+    }
+
+    .section-card {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 14px 16px;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+    }
+
+    .section-title {
+      margin: 0 0 10px;
+      font-size: 0.98rem;
+      font-weight: 700;
+      color: var(--text-main);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .toggle-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: #f8fafc;
+      border: 1px solid #eef2f6;
+      cursor: pointer;
+    }
+
+    .toggle-info {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .toggle-label {
+      font-size: 0.94rem;
+      font-weight: 600;
+      color: var(--text-main);
+    }
+
+    .toggle-desc {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      line-height: 1.35;
+    }
+
+    /* iOS / LINE 風格切換開關 */
+    .switch {
+      position: relative;
+      display: inline-block;
+      width: 48px;
+      height: 28px;
+      flex-shrink: 0;
+    }
+
+    .switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .slider {
+      position: absolute;
+      inset: 0;
+      background-color: #cbd5e1;
+      border-radius: 999px;
+      transition: 0.22s;
+    }
+
+    .slider::before {
+      content: "";
+      position: absolute;
+      height: 22px;
+      width: 22px;
+      left: 3px;
+      bottom: 3px;
+      background-color: #ffffff;
+      border-radius: 50%;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22);
+      transition: 0.22s;
+    }
+
+    .switch input:checked + .slider {
+      background-color: var(--line-green);
+    }
+
+    .switch input:checked + .slider::before {
+      transform: translateX(20px);
+    }
+
+    /* 風格與語音選項按鈕群組 */
+    .option-group-label {
+      font-size: 0.84rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin: 10px 0 8px;
+    }
+
+    .option-group-label:first-of-type {
+      margin-top: 2px;
+    }
+
+    .chip-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+
+    .chip-grid.cols-3 {
+      grid-template-columns: repeat(3, 1fr);
+    }
+
+    .chip-btn {
+      appearance: none;
+      border: 1.5px solid var(--border);
+      background: #f8fafc;
+      color: var(--text-main);
+      border-radius: 12px;
+      padding: 10px 8px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.16s ease;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+    }
+
+    .chip-btn small {
+      font-size: 0.72rem;
+      font-weight: 400;
+      color: var(--text-muted);
+    }
+
+    .chip-btn.active {
+      border-color: var(--sky-blue);
+      background: var(--sky-soft);
+      color: #0369a1;
+    }
+
+    .chip-btn.active small {
+      color: #0284c7;
+    }
+
+    /* 儲存結果回饋區塊 */
+    .result-box {
+      display: none;
+      background: #ecfdf5;
+      border: 1px solid #a7f3d0;
+      border-radius: 16px;
+      padding: 14px;
+      font-size: 0.84rem;
+      color: #065f46;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .result-box.show {
+      display: flex;
+    }
+
+    .result-pre {
+      margin: 0;
+      padding: 10px;
+      background: #ffffff;
+      border: 1px solid #d1fae5;
+      border-radius: 10px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.75rem;
+      color: #0f172a;
+      overflow-x: auto;
+    }
+
+    .copy-btn {
+      align-self: flex-end;
+      border: 1px solid #10b981;
+      background: #ffffff;
+      color: #047857;
+      border-radius: 8px;
+      padding: 6px 12px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    /* 底部固定操作列 */
+    .bottom-bar {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(10px);
+      border-top: 1px solid var(--border);
+      padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+      z-index: 20;
+    }
+
+    .bottom-inner {
+      max-width: 480px;
+      margin: 0 auto;
+    }
+
+    .save-btn {
+      width: 100%;
+      border: none;
+      border-radius: 14px;
+      background: var(--line-green);
+      color: #ffffff;
+      font-size: 1rem;
+      font-weight: 700;
+      padding: 14px 18px;
+      cursor: pointer;
+      box-shadow: 0 6px 16px rgba(6, 199, 85, 0.28);
+      transition: background 0.16s ease, transform 0.1s ease;
+    }
+
+    .save-btn:active {
+      background: var(--line-green-dark);
+      transform: scale(0.99);
+    }
+
+    .toast {
+      position: fixed;
+      top: 18px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-20px);
+      background: rgba(15, 23, 42, 0.9);
+      color: #ffffff;
+      padding: 10px 18px;
+      border-radius: 999px;
+      font-size: 0.86rem;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.22s ease;
+      z-index: 50;
+      white-space: nowrap;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+  </style>
+</head>
+<body>
+  <div class="toast" id="toast">已儲存設定</div>
+
+  <div class="container">
+    <header class="hero-header">
+      <div class="hero-top">
+        <h1 class="hero-title">☀️ 客製我的早安快報</h1>
+        <div class="user-pill" id="userPill">
+          <img class="user-avatar" id="userAvatar" alt="頭像">
+          <span id="userLabel">預覽模式</span>
+        </div>
+      </div>
+      <p class="hero-sub">自由勾選您想看的晨間模組與語音聲線，每日台灣時間 05:00 準時為您送達專屬早安短影音。</p>
+    </header>
+
+    <!-- 1. 財經投資 -->
+    <section class="section-card">
+      <h2 class="section-title">📈 1. 財經投資</h2>
+      <div class="toggle-list">
+        <label class="toggle-row">
+          <div class="toggle-info">
+            <span class="toggle-label">美國股市焦點</span>
+            <span class="toggle-desc">道瓊、那斯達克、費城半導體、台積電 ADR</span>
+          </div>
+          <span class="switch"><input type="checkbox" id="mod_us_market" checked><span class="slider"></span></span>
+        </label>
+        <label class="toggle-row">
+          <div class="toggle-info">
+            <span class="toggle-label">台灣股市焦點</span>
+            <span class="toggle-desc">加權指數與台積電最新收盤參考</span>
+          </div>
+          <span class="switch"><input type="checkbox" id="mod_tw_market" checked><span class="slider"></span></span>
+        </label>
+        <label class="toggle-row">
+          <div class="toggle-info">
+            <span class="toggle-label">熱門匯率快報</span>
+            <span class="toggle-desc">美元兌台幣（USD/TWD）、日圓兌台幣（JPY/TWD）</span>
+          </div>
+          <span class="switch"><input type="checkbox" id="mod_fx" checked><span class="slider"></span></span>
+        </label>
+      </div>
+    </section>
+
+    <!-- 2. 生活資訊 -->
+    <section class="section-card">
+      <h2 class="section-title">🌤️ 2. 生活資訊</h2>
+      <div class="toggle-list">
+        <label class="toggle-row">
+          <div class="toggle-info">
+            <span class="toggle-label">北中南竹天氣預報</span>
+            <span class="toggle-desc">台北、新竹、台中、高雄氣溫、降雨機率與穿衣建議</span>
+          </div>
+          <span class="switch"><input type="checkbox" id="mod_weather" checked><span class="slider"></span></span>
+        </label>
+        <label class="toggle-row">
+          <div class="toggle-info">
+            <span class="toggle-label">空氣品質指標（AQI）</span>
+            <span class="toggle-desc">各地即時空氣品質與敏感族群外出提醒</span>
+          </div>
+          <span class="switch"><input type="checkbox" id="mod_aqi" checked><span class="slider"></span></span>
+        </label>
+      </div>
+    </section>
+
+    <!-- 3. 溫度元素 -->
+    <section class="section-card">
+      <h2 class="section-title">💛 3. 溫度元素</h2>
+      <div class="toggle-list">
+        <label class="toggle-row">
+          <div class="toggle-info">
+            <span class="toggle-label">農曆節氣與早安金句</span>
+            <span class="toggle-desc">當日農曆、節氣養生提醒與暖心正能量金句</span>
+          </div>
+          <span class="switch"><input type="checkbox" id="mod_lunar_quote" checked><span class="slider"></span></span>
+        </label>
+      </div>
+    </section>
+
+    <!-- 4. 風格與語音偏好 -->
+    <section class="section-card">
+      <h2 class="section-title">🎨 4. 畫面風格與語音偏好</h2>
+
+      <div class="option-group-label">面板藝術風格</div>
+      <div class="chip-grid" id="styleGroup">
+        <button type="button" class="chip-btn active" data-value="auto">✨ 依天氣自動<small>晴雨智慧輪替</small></button>
+        <button type="button" class="chip-btn" data-value="ghibli">🌿 吉卜力手繪<small>治癒暖色系</small></button>
+        <button type="button" class="chip-btn" data-value="realistic">📷 晨光寫實<small>清爽晴空藍</small></button>
+        <button type="button" class="chip-btn" data-value="ink_wash">🏔️ 東方水墨<small>典雅山水風</small></button>
+      </div>
+
+      <div class="option-group-label">語音播報聲線</div>
+      <div class="chip-grid cols-3" id="voiceGroup">
+        <button type="button" class="chip-btn active" data-value="auto">🔄 自動輪替<small>單男雙女</small></button>
+        <button type="button" class="chip-btn" data-value="male">🎙️ 固定男聲<small>沉穩播報</small></button>
+        <button type="button" class="chip-btn" data-value="female">🌸 固定女聲<small>親切溫柔</small></button>
+      </div>
+    </section>
+
+    <!-- 儲存結果回饋區 -->
+    <section class="result-box" id="resultBox">
+      <strong>✅ 訂閱設定已儲存！</strong>
+      <span id="resultHint">以下為您的客製化設定檔（已同步記住於本裝置，待串接雲端資料庫後即可自動生效）：</span>
+      <pre class="result-pre" id="resultJson"></pre>
+      <button type="button" class="copy-btn" id="copyBtn">📋 複製設定 JSON</button>
+    </section>
+  </div>
+
+  <div class="bottom-bar">
+    <div class="bottom-inner">
+      <button type="button" class="save-btn" id="saveBtn">💾 儲存我的早安訂閱</button>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
+    import { getFirestore, doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyBsaDsky8h3uPt5IM1iCgrXQNIeT5wuBfo",
+      authDomain: "morning-shorts-bot.firebaseapp.com",
+      projectId: "morning-shorts-bot",
+      storageBucket: "morning-shorts-bot.firebasestorage.app",
+      messagingSenderId: "168706645050",
+      appId: "1:168706645050:web:168e0c59ead2cd3f492903"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+    const COLLECTION_NAME = "morning_subscriptions";
+
+    const STORAGE_KEY = "morning_shorts_profile_v1";
+    const MODULE_KEYS = ["us_market", "tw_market", "fx", "weather", "aqi", "lunar_quote"];
+
+    let selectedStyle = "auto";
+    let selectedVoice = "auto";
+    let lineUserId = null;
+    let lineDisplayName = null;
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      setTimeout(() => el.classList.remove("show"), 2400);
+    }
+
+    function bindChipGroup(groupId, onChange) {
+      const group = document.getElementById(groupId);
+      group.addEventListener("click", (e) => {
+        const btn = e.target.closest(".chip-btn");
+        if (!btn) return;
+        group.querySelectorAll(".chip-btn").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        onChange(btn.dataset.value);
+      });
+    }
+
+    function setChipValue(groupId, value) {
+      const group = document.getElementById(groupId);
+      group.querySelectorAll(".chip-btn").forEach((b) => {
+        b.classList.toggle("active", b.dataset.value === value);
+      });
+    }
+
+    function applyProfileToUI(saved) {
+      if (!saved || typeof saved !== "object") return;
+      if (saved.modules) {
+        MODULE_KEYS.forEach((key) => {
+          if (typeof saved.modules[key] === "boolean") {
+            document.getElementById("mod_" + key).checked = saved.modules[key];
+          }
+        });
+      }
+      if (saved.style) {
+        selectedStyle = saved.style;
+        setChipValue("styleGroup", selectedStyle);
+      }
+      if (saved.voice) {
+        selectedVoice = saved.voice;
+        setChipValue("voiceGroup", selectedVoice);
+      }
+    }
+
+    function collectProfile() {
+      const modules = {};
+      let enabledCount = 0;
+      MODULE_KEYS.forEach((key) => {
+        const checked = document.getElementById("mod_" + key).checked;
+        modules[key] = checked;
+        if (checked) enabledCount += 1;
+      });
+      return {
+        user_id: lineUserId || "preview_user",
+        display_name: lineDisplayName || "預覽使用者",
+        modules,
+        style: selectedStyle,
+        voice: selectedVoice,
+        active: true,
+        updated_at: new Date().toISOString(),
+        enabled_count: enabledCount,
+      };
+    }
+
+    function loadLocalProfile() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) applyProfileToUI(JSON.parse(raw));
+      } catch (err) {
+        console.warn("讀取本機設定失敗：", err);
+      }
+    }
+
+    async function loadCloudProfile(uid) {
+      try {
+        const snap = await getDoc(doc(db, COLLECTION_NAME, uid));
+        if (snap.exists()) {
+          applyProfileToUI(snap.data());
+        }
+      } catch (err) {
+        console.warn("讀取雲端訂閱設定失敗：", err);
+      }
+    }
+
+    const DEFAULT_LIFF_ID = "2012919841-pJ950j6d";
+
+    async function initLiffIfAvailable() {
+      const params = new URLSearchParams(window.location.search);
+      const liffId = params.get("liffId") || DEFAULT_LIFF_ID;
+      if (!liffId || typeof liff === "undefined") {
+        return;
+      }
+      try {
+        await liff.init({ liffId });
+        if (!liff.isLoggedIn()) {
+          if (liff.isInClient() || params.has("liffId")) {
+            liff.login();
+          }
+          return;
+        }
+        const profile = await liff.getProfile();
+        lineUserId = profile.userId;
+        lineDisplayName = profile.displayName;
+        document.getElementById("userLabel").textContent = profile.displayName;
+        if (profile.pictureUrl) {
+          const avatar = document.getElementById("userAvatar");
+          avatar.src = profile.pictureUrl;
+          avatar.style.display = "block";
+        }
+        await loadCloudProfile(lineUserId);
+      } catch (err) {
+        console.warn("LIFF 初始化略過（目前為預覽模式）：", err);
+      }
+    }
+
+    bindChipGroup("styleGroup", (val) => { selectedStyle = val; });
+    bindChipGroup("voiceGroup", (val) => { selectedVoice = val; });
+    loadLocalProfile();
+    initLiffIfAvailable();
+
+    document.getElementById("saveBtn").addEventListener("click", async () => {
+      const profile = collectProfile();
+      if (profile.enabled_count === 0) {
+        showToast("⚠️ 請至少勾選一項早安內容模組");
+        return;
+      }
+      const { enabled_count, ...cleanProfile } = profile;
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(cleanProfile));
+
+      const saveBtn = document.getElementById("saveBtn");
+      saveBtn.disabled = true;
+      saveBtn.textContent = "⏳ 正在儲存訂閱設定...";
+
+      let cloudSaved = false;
+      if (lineUserId && /^U[0-9a-fA-F]{32}$/.test(lineUserId)) {
+        try {
+          await setDoc(doc(db, COLLECTION_NAME, lineUserId), cleanProfile, { merge: true });
+          cloudSaved = true;
+        } catch (err) {
+          console.error("寫入 Firestore 失敗：", err);
+          showToast("❌ 雲端儲存失敗，請稍後再試");
+        }
+      }
+
+      saveBtn.disabled = false;
+      saveBtn.textContent = "💾 儲存我的早安訂閱";
+
+      const jsonText = JSON.stringify(cleanProfile, null, 2);
+      document.getElementById("resultJson").textContent = jsonText;
+      document.getElementById("resultHint").textContent = cloudSaved
+        ? "✅ 已同步儲存至雲端訂閱資料庫！每天台灣時間 05:00 將依此設定為您推播。"
+        : "目前為瀏覽器預覽模式（僅儲存於本機）。透過 LINE 官方帳號開啟後，將自動同步至雲端資料庫。";
+      document.getElementById("resultBox").classList.add("show");
+      showToast(cloudSaved ? "✅ 已同步儲存至雲端！" : "✅ 已儲存於預覽模式");
+    });
+
+    document.getElementById("copyBtn").addEventListener("click", async () => {
+      const text = document.getElementById("resultJson").textContent;
+      try {
+        await navigator.clipboard.writeText(text);
+        showToast("📋 已複製設定 JSON");
+      } catch {
+        showToast("請手動長按上方設定內容複製");
+      }
+    });
+  </script>
+</body>
+</html>
