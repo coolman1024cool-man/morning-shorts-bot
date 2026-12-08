@@ -89,6 +89,52 @@ PANEL_STYLES = {
         "badge_bg": (247, 234, 232, 240),
         "divider": (224, 218, 205, 255),
     },
+    "watercolor_floral": {
+        "label": "優雅水彩花鳥風",
+        "card_bg": (255, 250, 246, 224),
+        "card_border": (244, 214, 210, 245),
+        "subcard_bg": (255, 244, 240, 240),
+        "text_dark": (54, 40, 44),
+        "text_muted": (118, 92, 98),
+        "accent": (190, 78, 98),       # 溫潤櫻粉紅
+        "badge_bg": (253, 236, 238, 242),
+        "divider": (240, 218, 216, 255),
+    },
+    "taiwan_landmark": {
+        "label": "台灣名勝手繪風",
+        "card_bg": (255, 251, 244, 222),
+        "card_border": (248, 224, 192, 242),
+        "subcard_bg": (254, 246, 234, 240),
+        "text_dark": (44, 42, 50),
+        "text_muted": (106, 96, 102),
+        "accent": (205, 108, 12),      # 晨曦琥珀金
+        "badge_bg": (254, 243, 199, 242),
+        "divider": (238, 220, 198, 255),
+    },
+    "festive_gold": {
+        "label": "節慶限定喜氣風",
+        "card_bg": (255, 248, 240, 226),
+        "card_border": (217, 168, 78, 245),
+        "subcard_bg": (253, 236, 224, 240),
+        "text_dark": (72, 26, 26),
+        "text_muted": (126, 72, 68),
+        "accent": (185, 28, 28),       # 典雅朱砂紅
+        "badge_bg": (254, 226, 226, 242),
+        "divider": (235, 200, 175, 255),
+    },
+    "dark_fintech": {
+        "label": "極簡深色財經風",
+        "card_bg": (15, 23, 42, 222),
+        "card_border": (56, 189, 248, 145),
+        "subcard_bg": (30, 42, 66, 232),
+        "text_dark": (241, 245, 249),
+        "text_muted": (156, 172, 194),
+        "accent": (56, 189, 248),      # 科技天青藍
+        "badge_bg": (14, 116, 144, 130),
+        "divider": (51, 65, 85, 255),
+        "up_color": (248, 113, 113),
+        "down_color": (74, 222, 128),
+    },
 }
 
 # 每日暖心早安金句庫
@@ -203,9 +249,14 @@ def get_voice_by_date(
     return VOICE_FEMALE, "雙數日・女聲"
 
 
-def build_final_filename(prefix: str = "早安財經天氣", dt: datetime | None = None) -> str:
-    """依全域命名規範產生檔名：名稱-[民國年3碼][月2碼][日2碼][時2碼][分2碼]-anti.mp4"""
+def build_final_filename(
+    prefix: str = "早安財經天氣",
+    dt: datetime | None = None,
+    ext: str = "mp4",
+) -> str:
+    """依全域命名規範產生檔名：名稱-[民國年3碼][月2碼][日2碼][時2碼][分2碼]-anti.<ext>"""
     now = dt or datetime.now()
     roc_year = now.year - 1911
     timestamp = f"{roc_year:03d}{now.month:02d}{now.day:02d}{now.hour:02d}{now.minute:02d}"
-    return f"{prefix}-{timestamp}-anti.mp4"
+    clean_ext = ext.lstrip(".")
+    return f"{prefix}-{timestamp}-anti.{clean_ext}"

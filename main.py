@@ -37,6 +37,7 @@ from audio_gen import (
     get_or_create_morning_bgm,
     get_audio_duration,
 )
+from card_gen import generate_morning_card
 from visual_gen import render_animated_video_stream
 
 
@@ -228,6 +229,18 @@ def run_pipeline(
         final_local_mp4=WORK_DIR / final_filename,
     )
     _extract_cover_image(local_final, WORK_DIR / "cover.jpg")
+    card_local = generate_morning_card(
+        out_path=WORK_DIR / "morning_card.png",
+        weathers=weathers,
+        us_stocks=us_stocks,
+        tw_stocks=tw_stocks,
+        fx_quotes=fx_quotes,
+        lunar_info=lunar_info,
+        dominant_weather=dominant_weather,
+        dt=now,
+        modules=modules,
+        style_override=style_override,
+    )
 
     if cloud_mode:
         actual_dur = get_audio_duration(local_final)
@@ -237,15 +250,23 @@ def run_pipeline(
     dest_path = FINAL_OUTPUT_DIR / final_filename
     shutil.copy2(local_final, dest_path)
 
+    card_filename = build_final_filename("早安財經天氣圖卡", dt=now, ext="png")
+    shutil.copy2(card_local, FINAL_OUTPUT_DIR / card_filename)
+
     actual_dur = get_audio_duration(dest_path)
-    print(f"完成！輸出檔案：{dest_path}（實際片長：{actual_dur:.2f} 秒）")
+    print(f"完成！輸出檔案：{dest_path} 與靜態圖卡：{FINAL_OUTPUT_DIR / card_filename}（實際片長：{actual_dur:.2f} 秒）")
     return dest_path
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="早安財經天氣短影音自動化產線")
     parser.add_argument("--cloud", action="store_true", help="雲端執行模式（輸出 morning.mp4 與 cover.jpg）")
-    parser.add_argument("--style", type=str, default=None, help="指定面板藝術風格 (ghibli / realistic / ink_wash)")
+    parser.add_argument(
+        "--style",
+        type=str,
+        default=None,
+        help="指定面板藝術風格 (ghibli / realistic / ink_wash / watercolor_floral / taiwan_landmark / festive_gold / dark_fintech)",
+    )
     parser.add_argument("--voice", type=str, default=None, help="指定語音聲線 (auto / male / female)")
     args = parser.parse_args()
     run_pipeline(cloud_mode=args.cloud, style_override=args.style, voice_override=args.voice)

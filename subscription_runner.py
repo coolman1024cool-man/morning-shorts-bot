@@ -40,7 +40,17 @@ def _normalize_subscription(raw: dict, fallback_uid: str = "") -> dict | None:
         return None
 
     style = str(raw.get("style") or "auto").strip().lower()
-    if style not in ("auto", "ghibli", "realistic", "ink_wash"):
+    valid_styles = (
+        "auto",
+        "ghibli",
+        "realistic",
+        "ink_wash",
+        "watercolor_floral",
+        "taiwan_landmark",
+        "festive_gold",
+        "dark_fintech",
+    )
+    if style not in valid_styles:
         style = "auto"
 
     voice = str(raw.get("voice") or "auto").strip().lower()

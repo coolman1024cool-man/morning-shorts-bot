@@ -512,6 +512,10 @@ def _generate_daily_ai_background(weather_type: str, style_key: str, dt: datetim
         "ghibli": "Studio Ghibli anime hand-painted aesthetic, vibrant lush colors, warm healing atmosphere",
         "realistic": "Photorealistic DSLR morning landscape photography, crisp natural lighting, serene depth",
         "ink_wash": "Traditional East Asian ink wash and watercolor painting, soft misty gradients, poetic elegance",
+        "watercolor_floral": "Delicate Taiwanese watercolor floral and songbird morning painting, soft pastel washes",
+        "taiwan_landmark": "Storybook gouache and ink-line illustration of Taiwanese morning city and mountain mist",
+        "festive_gold": "Refined modern red and champagne gold festive Taiwanese morning illustration, warm lanterns",
+        "dark_fintech": "Minimalist dark obsidian fintech wallpaper with glowing cyan and amber abstract trend lines",
     }
     weather_prompts = {
         "sunny": "bright golden sunrise, clear blue sky with soft white clouds",
@@ -577,8 +581,16 @@ def _load_ai_background(weather_type: str, style_key: str, dt: datetime) -> Imag
         return None
 
     chosen: Path | None = None
+    cards_dir = bg_root / "cards"
+    if cards_dir.is_dir():
+        for ext in (".jpg", ".jpeg", ".png", ".webp"):
+            p = cards_dir / f"{style_key}{ext}"
+            if p.exists():
+                chosen = p
+                break
+
     sub_dir = bg_root / weather_type
-    if sub_dir.is_dir():
+    if chosen is None and sub_dir.is_dir():
         style_dir = sub_dir / style_key
         if style_dir.is_dir():
             pool = [p for ext in ("*.jpg", "*.jpeg", "*.png", "*.webp") for p in style_dir.glob(ext)]

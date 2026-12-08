@@ -27,6 +27,7 @@ def build_github_pages_bundle(
 
     video_src = WORK_DIR / "morning.mp4"
     cover_src = WORK_DIR / "cover.jpg"
+    card_src = WORK_DIR / "morning_card.png"
     script_src = WORK_DIR / "morning_script.txt"
 
     if not video_src.exists() or not cover_src.exists():
@@ -34,6 +35,9 @@ def build_github_pages_bundle(
 
     shutil.copy2(video_src, dist_dir / "morning.mp4")
     shutil.copy2(cover_src, dist_dir / "cover.jpg")
+    has_card = card_src.exists()
+    if has_card:
+        shutil.copy2(card_src, dist_dir / "morning_card.png")
 
     summary_text = (
         script_src.read_text(encoding="utf-8").strip()
@@ -151,6 +155,42 @@ def build_github_pages_bundle(
     .share-btn:active {{
       opacity: 0.85;
     }}
+    .morning-card-section {{
+      margin-top: 4px;
+      padding-top: 14px;
+      border-top: 1px solid rgba(148, 163, 184, 0.22);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }}
+    .section-label {{
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: #cbd5e1;
+      margin: 0;
+    }}
+    .morning-card-img {{
+      width: 100%;
+      border-radius: 14px;
+      display: block;
+      border: 1px solid rgba(148, 163, 184, 0.25);
+    }}
+    .download-btn {{
+      display: block;
+      width: 100%;
+      text-align: center;
+      text-decoration: none;
+      background: #0284c7;
+      color: #ffffff;
+      font-weight: 700;
+      font-size: 0.96rem;
+      padding: 11px 16px;
+      border-radius: 12px;
+      transition: opacity 0.2s ease;
+    }}
+    .download-btn:active {{
+      opacity: 0.85;
+    }}
   </style>
 </head>
 <body>
@@ -166,6 +206,11 @@ def build_github_pages_bundle(
       </video>
     </div>
     <a class="share-btn" id="lineShareBtn" href="#">📤 轉發給 LINE 好友</a>
+    {"" if not has_card else f'''<section class="morning-card-section">
+      <p class="section-label">🖼️ 今日早安靜態圖（可長按圖片或點擊下載轉發）</p>
+      <img class="morning-card-img" src="morning_card.png?v={cache_ver}" alt="今日早安財經天氣圖卡" loading="lazy">
+      <a class="download-btn" href="morning_card.png?v={cache_ver}" download="早安財經天氣日報-{cache_ver}.png">⬇️ 儲存今日早安圖</a>
+    </section>'''}
   </main>
   <script>
     (function () {{
